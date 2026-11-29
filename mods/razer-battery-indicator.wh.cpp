@@ -33,7 +33,10 @@ Project license: https://github.com/Sewo-98/razer-mouse-control/blob/main/LICENS
 Third-party attribution (rights remain with respective copyright holders):
 Taskbar host discovery approach adapted from Taskbar Media Widget by uMk0 (MIT).
 https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp
+Historical published reference (2026-11-06, PR #4642):
+https://github.com/ramensoftware/windhawk-mods/blob/919085cc24243abf840904675e9d8507f027c8f8/mods/taskbar-media-widget.wh.cpp
 The consulted upstream file identifies uMk0 as author and MIT as its license.
+The exact revision originally consulted is not established.
 MIT permission and disclaimer for the adapted portions:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -56,6 +59,9 @@ SOFTWARE.
 
 HID protocol references: OpenRazer (GPL-2.0-or-later), including
 razermouse_driver.c (Copyright (c) 2015 Terri Cain <terri@dolphincorp.co.uk>),
+also razercommon.c and razercommon.h (GPL-2.0-or-later;
+Copyright (c) 2015 Tim Theede <pez2001@voyagerproject.de>;
+2015 Terri Cain <terri@dolphincorp.co.uk>),
 and uncoil (GPL-3.0-or-later), protocol documentation.
 https://github.com/openrazer/openrazer
 https://uncoil.justinthevoid.com/docs/protocol/

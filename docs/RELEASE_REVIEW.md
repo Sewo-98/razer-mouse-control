@@ -19,6 +19,14 @@ Extracted actual HID report and stage-table read functions: 16 scenarios passed,
 
 Sewo-98 selected GPL-3.0-or-later on 2026-11-29. LICENSE contains the full GPL v3 text; the source declares the "or later" option through SPDX, Windhawk metadata and the license notice. THIRD_PARTY_NOTICES.md and source comments document the known upstream attributions. Public upstream sources consulted on 2026-11-29 indicate MIT for Taskbar Media Widget by uMk0, GPL-2.0-or-later for the OpenRazer mouse driver, and GPL-3.0-or-later for uncoil. These licenses are generally compatible with GPLv3 subject to their terms. Exact historical revisions, original notices and any copied/adapted copyrightable material are not fully established. Do not interpret this selection as full legal clearance or submit under Windhawk's default MIT license.
 
+## Follow-up provenance review — 2026-11-29
+
+- The archived v0.4.3 source already credits Taskbar Media Widget and OpenRazer. The current source also credits uncoil.
+- Taskbar Media Widget initial published commit `919085cc24243abf840904675e9d8507f027c8f8` (November 6, 2026; PR #4642) explicitly declares MIT and uMk0. No separate copyright line was found in the raw source at that revision. Its taskbar symbol discovery uses the same private taskbar symbols as our implementation; the exact revision originally consulted remains unconfirmed.
+- OpenRazer `razercommon.c` and `razercommon.h` declare GPL-2.0-or-later and credit Tim Theede and Terri Cain. Their notices are now included alongside the existing mouse-driver attribution.
+- uncoil contributing documentation explicitly declares GPL-3.0-or-later and documents its upstream protocol references.
+- This follow-up improves attribution but does not establish a complete historical code lineage, nor confirm permission for unidentified third-party material. The provenance gate remains open. No Windows runtime or hardware tests were performed in this review.
+
 ## Release gates
 
 - [x] Actual DPI editor screenshot added in v0.9.6.4 final package.

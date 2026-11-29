@@ -7,6 +7,7 @@ Razer Mouse Control project contributions are offered under GPL-3.0-or-later, co
 - Author identified by upstream: uMk0 ([GitHub](https://github.com/umk0)).
 - License: MIT.
 - Source: [taskbar-media-widget.wh.cpp](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp).
+- Historical reference: [initial published revision, November 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/919085cc24243abf840904675e9d8507f027c8f8/mods/taskbar-media-widget.wh.cpp) ([PR #4642](https://github.com/ramensoftware/windhawk-mods/pull/4642)). This revision identifies v0.3.5, uMk0 and MIT, and predates the archived Razer Mouse Control v0.4.3 source. The archived mod already credits uMk0. This is a verified historical reference, not proof of the exact revision originally consulted.
 - Use: adapted taskbar host discovery approach, as identified in the mod source. The upstream file consulted on 2026-11-29 identifies version 0.3.5, author uMk0 and MIT license; it has no separate copyright line visible in that file. The exact earlier revision used during development is not established. Attribution is not a substitute for preserving any original notices from that revision.
 
 MIT permission and disclaimer for the upstream portions:
@@ -34,6 +35,9 @@ SOFTWARE.
 - Source: [OpenRazer](https://github.com/openrazer/openrazer), especially [driver/razermouse_driver.c](https://github.com/openrazer/openrazer/blob/master/driver/razermouse_driver.c).
 - Upstream license: GPL-2.0-or-later.
 - Copyright notice in the consulted mouse-driver file: Copyright (c) 2015 Terri Cain <terri@dolphincorp.co.uk>.
+- Related protocol sources: [razercommon.c](https://github.com/openrazer/openrazer/blob/master/driver/razercommon.c) and [razercommon.h](https://github.com/openrazer/openrazer/blob/master/driver/razercommon.h), both marked GPL-2.0-or-later and carrying the notices below.
+  - Copyright (c) 2015 Tim Theede <pez2001@voyagerproject.de>
+  - 2015 Terri Cain <terri@dolphincorp.co.uk>
 - Use: HID report format and command/protocol reference (including DPI and polling rate). The mod source credits OpenRazer; this review does not establish that only uncopyrightable protocol facts were used. Preserve any further upstream notices if copied/adapted code is identified.
 
 ## uncoil
@@ -49,4 +53,4 @@ SOFTWARE.
 
 ## Release gate
 
-The license choice and currently documented attribution have been recorded. The upstream references above were checked on 2026-11-29 against their public current versions. They are not pinned to the historical revisions actually used. Before public distribution, review original source history and any copied/adapted copyrightable portions, verify compatible terms and retain all required original notices. This record is not a legal clearance or a complete provenance audit.
+The license choice and currently documented attribution have been recorded. The upstream references above were checked on 2026-11-29 against their public current versions. The Taskbar Media Widget initial published revision is now linked above. The exact revisions actually consulted during development are not established. Before public distribution, review original source history and any copied/adapted copyrightable portions, verify compatible terms and retain all required original notices. This record is not a legal clearance or a complete provenance audit.
