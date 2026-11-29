@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.6.5 — Security & stability release candidate
+
+- Accept only internally registered taskbar dispatch requests, matching token, thread and window; no message-supplied pointers.
+- Isolate taskbar UI settings from the HID/OSD worker settings.
+- Service synchronous messages while waiting for worker shutdown.
+- Validate HID payload length, report type, packet count and CRC; report transaction echo mismatches diagnostically.
+- Preserve stage record indices and trailing record bytes when writing DPI stages.
+- Add taskbar COM pointer/vtable checks before QueryInterface.
+- No UI, settings or compatibility changes intended. Windows regression testing and license review are pending.
+
 ## 0.9.6.4 — Initial public release candidate
 
 - Native XAML taskbar battery indicator with four display styles, automatic sizing, four placement choices, configurable margins, optional DPI and hover tooltip.

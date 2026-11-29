@@ -1,4 +1,4 @@
-# Add Razer Mouse Control v0.9.6.4
+# Add Razer Mouse Control v0.9.6.5
 
 This mod integrates battery, sensitivity and polling-rate monitoring into the native Windows 11 taskbar for the Razer DeathAdder V2 X HyperSpeed connected via its 2.4 GHz USB receiver (VID 1532, PID 009C).
 

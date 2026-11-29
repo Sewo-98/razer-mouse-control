@@ -1,26 +1,33 @@
-# Release review — private draft, v0.9.6.4
+# Release review — private draft, v0.9.6.5
 
-## Source provenance / license (publication blocker)
+## Changes and verification
 
-The original source explicitly credits Taskbar Media Widget by uMk0 for taskbar host discovery and OpenRazer / uncoil protocol documentation. OpenRazer's mouse driver carries GPL-2.0-or-later; uncoil's protocol reference is at https://uncoil.justinthevoid.com/docs/protocol/. The upstream Taskbar Media Widget source is at https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp.
+Based on the source in the v0.9.6.4 final GitHub archive. The Windhawk settings block is byte-identical. All 28 real screenshots remain applicable if Windows regression tests pass. No screenshot-build behavior was included.
 
-Before public release, identify exact upstream revisions and any copied/adapted copyrightable code, confirm applicable licenses, retain required notices and choose a compatible license for the combined work. Merely using protocol facts may be different from copying implementations. No definitive provenance conclusion can be drawn from the final source alone. Do not assume MIT merely because the mod omits a license; Windhawk's submission rules default to MIT (https://github.com/ramensoftware/windhawk-mods#submitting-a-new-mod). Do not submit a PR until the license is explicit. No LICENSE file is included intentionally.
+- UI messages use an internally registered request, matching token, window and thread. The message carries no pointer to callable memory. Duplicate or stale requests are ignored.
+- Worker and taskbar UI use separate settings copies. The copy is installed on the taskbar thread during attachment/rebuild.
+- Shutdown waits for worker completion while servicing synchronous messages on the waiting thread. This mitigates one deadlock path; it does not guarantee liveness if a HID driver or another component hangs. No forced thread termination.
+- HID validation rejects impossible payload lengths and unsupported packet/protocol types. Transaction echo mismatches are logged once but remain accepted when existing status/class/command/CRC validation passes; strict matching is intentionally deferred because upstream OpenRazer does not enforce it in this path. This is not a guarantee of safe concurrent access with Synapse.
+- Stage writes preserve the freshly read record index base and trailing record bytes. Hardware write behavior must be verified; readback is not a rollback guarantee.
+- Extra taskbar process, alignment, memory and vtable checks reduce risk. They cannot establish private COM object lifetime or ABI compatibility across Windows builds.
 
-## Preliminary source review (not a full audit)
+## Executed tests (Linux C++17 mock harnesses)
 
-- Reviewed metadata, settings, HID read/write paths, worker shutdown, accent watcher, and tooltip. The package changes only metadata and embedded documentation; settings and implementation are identical to the tested original.
-- HID edits are explicit and read back for verification. A failed verification does not guarantee rollback. Confirm the stage-record index convention across firmware: the reader accepts zero- and one-based record indices, while the writer emits zero-based indices.
-- Worker shutdown waits indefinitely; RunOnTaskbarThread uses synchronous SendMessageW. Review for a possible shutdown deadlock if the taskbar UI is blocked waiting on worker completion. Test repeated disable/enable and Explorer restart. Do not claim this is a reproduced bug.
-- UISettings event subscription is revoked on worker cleanup. Verify rapid accent changes and unloading during color events on Windows.
-- Low-battery toast registers a per-user notification identity in HKCU. Check cleanup/retention policy and notification settings.
-- Source inspection found no obvious networking or telemetry implementation; this is not a security certification.
-- Test compatibility with existing Windhawk mods, multi-monitor/scaling settings, sleep/reconnect and Synapse concurrency. No broad compatibility claims.
+Extracted actual HID report and stage-table read functions: 16 scenarios passed, including bad length, packet/protocol fields, CRC, command/status, stop state, both index bases and invalid indices. Transaction mismatch compatibility case passed. Extracted UI dispatcher: valid, wrong token, wrong HWND, wrong thread, invalid LPARAM, duplicate and stale cases passed. These are mocked inputs and do not test Windows hooks, XAML, timing, HID hardware writes or actual unload behavior. Settings block compared exactly against v0.9.6.4.
+
+## Licensing — publication blocker
+
+Source credits Taskbar Media Widget by uMk0, OpenRazer and uncoil. Upstream OpenRazer mouse driver is GPL-2.0-or-later: https://github.com/openrazer/openrazer/blob/master/driver/razermouse_driver.c . Taskbar reference: https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp . Protocol reference: https://uncoil.justinthevoid.com/docs/protocol/ . Identify exact revisions and any copied/adapted copyrightable code, check all applicable terms and retain required notices. GPL-3.0-or-later is a candidate, not an established license for this project. No LICENSE file added until provenance is confirmed. Do not submit to Windhawk with default MIT metadata.
 
 ## Release gates
 
-- [ ] Add actual DPI editor screenshot to assets/screenshots/panel-edit-dpi.png; add link in README and gallery.
-- [ ] Confirm licensing and third-party notices, add LICENSE and explicit source license metadata.
-- [ ] Compile packaged source in Windhawk; record Windows build and Windhawk version.
-- [ ] Complete unload, hardware write, reconnect and accent change tests.
-- [ ] Review image crops for any personal data before public release.
-- [ ] Create public release only when the above are complete.
+- [x] Actual DPI editor screenshot added in v0.9.6.4 final package.
+- [x] Targeted source hardening and mock tests for the specified paths.
+- [ ] Compile full mod in Windhawk and record Windows build/Windhawk version.
+- [ ] Verify battery, DPI/OSD, polling rate and one DPI-stage edit/readback, restore original stage afterward.
+- [ ] Test repeated settings changes, Follow Windows, disable/enable, disconnect/reconnect, Explorer restart and sleep/resume.
+- [ ] Inspect Windhawk logs for HID transaction echo mismatch and widget attachment errors.
+- [ ] Verify unload behavior, including a stalled driver; remaining private ABI risks and third-party mod interactions.
+- [ ] Confirm licensing, provenance and notices; add LICENSE and explicit source license declaration.
+- [ ] Review image crops for personal data before public release.
+- [ ] Create public release only after release gates are satisfied.

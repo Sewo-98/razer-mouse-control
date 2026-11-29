@@ -3,7 +3,7 @@
 // @id razer-battery-indicator
 // @name Razer Mouse Control
 // @description Native XAML battery widget, DPI OSD and mouse control flyout with polling rate
-// @version 0.9.6.4
+// @version 0.9.6.5
 // @author Sewo-98
 // @github https://github.com/Sewo-98
 // @include explorer.exe
@@ -284,6 +284,7 @@ Developed by Sewo-98 via vibe coding with ChatGPT, with iterative testing on rea
 #include <array>
 #include <atomic>
 #include <mutex>
+#include <condition_variable>
 #include <cstdint>
 #include <cwchar>
 #include <cmath>
@@ -355,7 +356,10 @@ struct Settings {
     bool dpiInTooltip = true;
 };
 
+// Worker settings are mutated only by the HID/OSD worker. The taskbar UI
+// receives its own copy during a synchronous, internally registered rebuild request.
 Settings g_settings;
+Settings g_uiSettings;
 
 // A single resolved RGB value shared by the OSD worker and the XAML UI.
 // Only the worker resolves system colors; no WinRT object crosses threads.
@@ -396,6 +400,8 @@ struct StageSnapshot {
     std::vector<int> values;
     int active = 0; // 1-based hardware index, 0 when unknown
     bool hardware = false;
+    int firstIndex = 0;
+    std::array<std::array<BYTE,2>,5> recordTail{};
 };
 std::mutex g_stageMutex;
 StageSnapshot g_stageSnapshot;
@@ -419,7 +425,8 @@ void ResetStageSnapshot() {
 bool PublishStageSnapshot(const StageSnapshot& stages) {
     std::lock_guard<std::mutex> lock(g_stageMutex);
     bool changed = g_stageSnapshot.values != stages.values ||
-        g_stageSnapshot.active != stages.active || g_stageSnapshot.hardware != stages.hardware;
+        g_stageSnapshot.active != stages.active || g_stageSnapshot.hardware != stages.hardware ||
+        g_stageSnapshot.firstIndex != stages.firstIndex || g_stageSnapshot.recordTail != stages.recordTail;
     if (changed) g_stageSnapshot = stages;
     return changed;
 }
@@ -753,8 +760,9 @@ bool QueryHidReport(
     DWORD responseDelay = 80,
     const BYTE* arguments = nullptr
 ) {
-    if (reportLength < 91 ||
-        reportLength > 4096)
+    if (device == INVALID_HANDLE_VALUE || reportLength < 91 ||
+        reportLength > 4096 || dataSize > 80 || attempts <= 0 ||
+        g_unloading.load() || WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0)
         return false;
 
     auto& report = response;
@@ -793,15 +801,24 @@ bool QueryHidReport(
         if (report[1] != 0x02)
             continue;
 
-        if (report[7] != commandClass ||
-            report[8] != commandId ||
-            report[6] < dataSize)
+        // This implementation supports only single-packet, protocol-zero reports.
+        if (report[0] != 0 || report[3] != 0 || report[4] != 0 || report[5] != 0 ||
+            report[7] != commandClass || report[8] != commandId ||
+            report[6] < dataSize || report[6] > 80)
             continue;
 
-        if (report[89] !=
-            CalculateCRC(report.data()))
+        if (report[89] != CalculateCRC(report.data()))
             continue;
 
+        // Some firmware may not echo the full transaction byte. Keep the
+        // established command/CRC validation and log the mismatch once until
+        // real-device testing confirms strict matching is safe.
+        static bool loggedTransactionMismatch = false; // worker only
+        if (report[2] != transactionId && !loggedTransactionMismatch) {
+            loggedTransactionMismatch = true;
+            Wh_Log(L"HID transaction echo mismatch: requested=%02X received=%02X",
+                   transactionId, report[2]);
+        }
         return true;
     }
 
@@ -1174,6 +1191,7 @@ StageSnapshot QueryStageTable(HANDLE device) {
     // Firmware may report zero- or one-based record indices. Require sequential.
     const int firstIndex=response[12];
     if (firstIndex!=0 && firstIndex!=1) return {};
+    result.firstIndex = firstIndex;
     for (int i=0;i<count;++i) {
         const int offset=12+i*7;
         int x=(response[offset+1]<<8)|response[offset+2];
@@ -1181,6 +1199,7 @@ StageSnapshot QueryStageTable(HANDLE device) {
         if (response[offset]!=firstIndex+i || x!=y || x<100 || x>14000 ||
             std::find(result.values.begin(),result.values.end(),x)!=result.values.end()) return {};
         result.values.push_back(x);
+        result.recordTail[i] = {response[offset+5], response[offset+6]};
     }
     result.hardware=true;
     return result;
@@ -1213,9 +1232,11 @@ StageSnapshot WriteStageTable(const StageEdit& edit, bool& verified) {
     BYTE args[38]={1,static_cast<BYTE>(before.active),static_cast<BYTE>(edit.after.size())};
     for (size_t i=0;i<edit.after.size();++i) {
         const int dpi=edit.after[i]; const size_t offset=3+i*7;
-        args[offset]=static_cast<BYTE>(i);
+        args[offset]=static_cast<BYTE>(before.firstIndex+i);
         args[offset+1]=args[offset+3]=static_cast<BYTE>(dpi>>8);
         args[offset+2]=args[offset+4]=static_cast<BYTE>(dpi);
+        args[offset+5]=before.recordTail[i][0];
+        args[offset+6]=before.recordTail[i][1];
     }
     HidReportBuffer response;
     bool ack=QueryHidReport(device,g_cachedReportLength,0x1F,0x04,0x06,0x26,response,3,50,args);
@@ -1585,10 +1606,11 @@ void DrawOSDMouseIcon(
 // OSD DRAWING
 // ==========================================
 
-COLORREF BatteryDisplayColor(int battery, bool lightBackground = false) {
+COLORREF BatteryDisplayColor(int battery, bool lightBackground = false,
+                             const std::wstring& mode = g_settings.batteryColorMode) {
     if (battery >= 0) {
-        if (g_settings.batteryColorMode == L"green") return RGB(105,230,61);
-        if (g_settings.batteryColorMode != L"white") {
+        if (mode == L"green") return RGB(105,230,61);
+        if (mode != L"white") {
             if (battery <= 15) return RGB(255,69,69);
             if (battery <= 25) return RGB(255,173,66);
         }
@@ -2293,97 +2315,99 @@ using UiCallback = void (*)(void*);
 struct UiRequest {
     UiCallback callback;
     void* parameter;
-    bool executed;
+    HWND hwnd;
+    DWORD threadId;
+    WPARAM token;
+    bool claimed = false;
+    bool completed = false;
+    bool executed = false;
 };
 
-UINT UiMessage() {
-    static UINT message =
-        RegisterWindowMessageW(
-            L"Windhawk_RazerBattery_RunOnUiThread"
-        );
+// Only the worker submits requests. The hook never interprets message data
+// as an address or callback. A token can only select the single registered
+// internal request, and only on its expected window/thread.
+std::mutex g_uiRequestMutex;
+std::condition_variable g_uiRequestDone;
+UiRequest* g_pendingUiRequest = nullptr;
+WPARAM g_uiRequestSequence = 0;
 
+UINT UiMessage() {
+    static UINT message = RegisterWindowMessageW(
+        L"Windhawk_RazerBattery_RunOnUiThread");
     return message;
 }
 
-LRESULT CALLBACK UiThreadHook(
-    int code,
-    WPARAM wParam,
-    LPARAM lParam
-) {
-    if (code == HC_ACTION) {
-        auto message =
-            reinterpret_cast<CWPSTRUCT*>(lParam);
-
-        if (message->message == UiMessage()) {
-            auto request =
-                reinterpret_cast<UiRequest*>(
-                    message->lParam
-                );
-
-            if (request && !request->executed) {
-                request->executed = true;
-
+LRESULT CALLBACK UiThreadHook(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && lParam) {
+        const auto* message = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (UiMessage() && message->message == UiMessage() && message->lParam == 0) {
+            UiRequest* request = nullptr;
+            {
+                std::lock_guard<std::mutex> lock(g_uiRequestMutex);
+                auto* pending = g_pendingUiRequest;
+                if (pending && !pending->claimed &&
+                    pending->hwnd == message->hwnd &&
+                    pending->threadId == GetCurrentThreadId() &&
+                    pending->token == message->wParam) {
+                    pending->claimed = true;
+                    request = pending;
+                }
+            }
+            if (request) {
+                bool executed = false;
                 try {
-                    request->callback(
-                        request->parameter
-                    );
+                    request->callback(request->parameter);
+                    executed = true;
                 } catch (...) {
                     Wh_Log(L"XAML UI callback failed");
                 }
+                {
+                    std::lock_guard<std::mutex> lock(g_uiRequestMutex);
+                    request->executed = executed;
+                    request->completed = true;
+                }
+                g_uiRequestDone.notify_all();
             }
         }
     }
-
-    return CallNextHookEx(
-        nullptr, code, wParam, lParam
-    );
+    return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-bool RunOnTaskbarThread(
-    HWND hwnd,
-    UiCallback callback,
-    void* parameter = nullptr
-) {
+bool RunOnTaskbarThread(HWND hwnd, UiCallback callback, void* parameter = nullptr) {
     DWORD processId = 0;
-
-    DWORD threadId =
-        GetWindowThreadProcessId(hwnd, &processId);
-
-    if (!threadId ||
-        processId != GetCurrentProcessId())
+    const DWORD threadId = GetWindowThreadProcessId(hwnd, &processId);
+    if (!callback || !UiMessage() || !threadId || processId != GetCurrentProcessId())
         return false;
-
     if (threadId == GetCurrentThreadId()) {
-        callback(parameter);
-        return true;
+        try { callback(parameter); return true; }
+        catch (...) { Wh_Log(L"XAML UI callback failed"); return false; }
     }
-
-    HHOOK hook = SetWindowsHookExW(
-        WH_CALLWNDPROC,
-        UiThreadHook,
-        nullptr,
-        threadId
-    );
-
-    if (!hook)
-        return false;
-
-    UiRequest request{
-        callback,
-        parameter,
-        false
-    };
-
-    SendMessageW(
-        hwnd,
-        UiMessage(),
-        0,
-        reinterpret_cast<LPARAM>(&request)
-    );
-
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, UiThreadHook, nullptr, threadId);
+    if (!hook) return false;
+    UiRequest request{callback, parameter, hwnd, threadId, 0};
+    bool registered = false;
+    {
+        std::lock_guard<std::mutex> lock(g_uiRequestMutex);
+        if (!g_pendingUiRequest) {
+            if (++g_uiRequestSequence == 0) ++g_uiRequestSequence;
+            request.token = g_uiRequestSequence;
+            g_pendingUiRequest = &request;
+            registered = true;
+        }
+    }
+    if (!registered) { UnhookWindowsHookEx(hook); return false; }
+    SendMessageW(hwnd, UiMessage(), request.token, 0);
+    bool executed = false;
+    {
+        std::unique_lock<std::mutex> lock(g_uiRequestMutex);
+        // If a nested UI operation replies early, the callback must still
+        // finish before the stack request or its argument can disappear.
+        g_uiRequestDone.wait(lock, [&] { return !request.claimed || request.completed; });
+        g_pendingUiRequest = nullptr;
+        executed = request.executed;
+    }
     UnhookWindowsHookEx(hook);
-
-    return request.executed;
+    return executed;
 }
 
 // ==========================================
@@ -2490,7 +2514,9 @@ XamlRoot GetTaskbarXamlRoot(HWND hwnd) {
             GetPropW(hwnd, L"TaskbandHWND")
         );
 
-    if (!bandWindow)
+    DWORD bandProcess = 0;
+    if (!bandWindow || !GetWindowThreadProcessId(bandWindow, &bandProcess) ||
+        bandProcess != GetCurrentProcessId())
         return nullptr;
 
     auto band =
@@ -2498,7 +2524,7 @@ XamlRoot GetTaskbarXamlRoot(HWND hwnd) {
             GetWindowLongPtrW(bandWindow, 0)
         );
 
-    if (!band)
+    if (!band || reinterpret_cast<uintptr_t>(band) % alignof(void*) != 0)
         return nullptr;
 
     void* site = nullptr;
@@ -2562,8 +2588,18 @@ XamlRoot GetTaskbarXamlRoot(HWND hwnd) {
     auto unknown =
         *reinterpret_cast<::IUnknown**>(address);
 
-    if (!unknown)
+    if (!unknown || reinterpret_cast<uintptr_t>(unknown) % alignof(void*) != 0 ||
+        !IsReadable(unknown, sizeof(void*)))
         return nullptr;
+    auto vtable = *reinterpret_cast<void***>(unknown);
+    if (!IsReadable(vtable, 3 * sizeof(void*))) return nullptr;
+    MEMORY_BASIC_INFORMATION qiMemory{};
+    if (!vtable[0] || !VirtualQuery(vtable[0], &qiMemory, sizeof(qiMemory)) ||
+        qiMemory.State != MEM_COMMIT || (qiMemory.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+        !(qiMemory.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) {
+        Wh_Log(L"Unsupported taskbar COM object layout");
+        return nullptr;
+    }
 
     FrameworkElement element{nullptr};
 
@@ -2652,7 +2688,7 @@ FrameworkElement FindChildByClass(
 // ==========================================
 
 Color IndicatorColor(int battery) {
-    COLORREF color = BatteryDisplayColor(battery);
+    COLORREF color = BatteryDisplayColor(battery, false, g_uiSettings.batteryColorMode);
     return Color{255,GetRValue(color),GetGValue(color),GetBValue(color)};
 }
 
@@ -2678,7 +2714,7 @@ TextBlock CreateBatteryText(
         : L"--";
 
     if (battery >= 0 &&
-        g_settings.showPercentSign)
+        g_uiSettings.showPercentSign)
         value += L"%";
 
     text.Text(hstring(value));
@@ -2687,7 +2723,7 @@ TextBlock CreateBatteryText(
         FontFamily(L"Segoe UI Variable Text")
     );
 
-    double size = g_settings.fontSize;
+    double size = g_uiSettings.fontSize;
 
     if (compact)
         size = std::min(size, 13.0);
@@ -2697,7 +2733,7 @@ TextBlock CreateBatteryText(
     text.FontWeight(
         FontWeight{
             static_cast<uint16_t>(
-                g_settings.boldText ? 700 : 400
+                g_uiSettings.boldText ? 700 : 400
             )
         }
     );
@@ -2942,8 +2978,8 @@ void UpdateTooltip() {
         tooltip += L"Battery: Unknown";
     }
 
-    if (g_connected.load() && g_settings.dpiMonitoring &&
-        g_settings.dpiInTooltip) {
+    if (g_connected.load() && g_uiSettings.dpiMonitoring &&
+        g_uiSettings.dpiInTooltip) {
 
         tooltip += L"\nSensitivity: ";
 
@@ -2958,7 +2994,7 @@ void UpdateTooltip() {
         tooltip += L"\nPolling rate: ";
         tooltip += rate > 0 ? std::to_wstring(rate) + L" Hz" : L"-- Hz";
     }
-    tooltip += g_settings.flyoutEnabled ? L"\nClick to open controls" : L"\nClick to refresh";
+    tooltip += g_uiSettings.flyoutEnabled ? L"\nClick to open controls" : L"\nClick to refresh";
 
     if (tooltip == g_lastTooltip) return;
     ToolTipService::SetToolTip(
@@ -3006,7 +3042,7 @@ void UpdateWidget() {
     if (!g_widget || !g_content) return;
     const bool connected = g_connected.load();
     const int battery = connected ? g_battery.load() : -1;
-    const bool visible = connected || g_settings.disconnectedAppearance != L"hide";
+    const bool visible = connected || g_uiSettings.disconnectedAppearance != L"hide";
     // Auto width is measured from the actual children (including 100% and DPI).
     // Collapsing the widget also collapses its dedicated Auto grid column.
     auto visibility = visible ? Visibility::Visible : Visibility::Collapsed;
@@ -3026,9 +3062,9 @@ void UpdateWidget() {
         g_trayDpi = nullptr;
         auto children = g_content.Children();
         children.Clear();
-        const double size = g_settings.iconSize;
+        const double size = g_uiSettings.iconSize;
         if (!connected) {
-            if (g_settings.disconnectedAppearance == L"icon") {
+            if (g_uiSettings.disconnectedAppearance == L"icon") {
                 children.Append(CreateDisconnectedMouse(size));
             } else {
                 auto text = CreateBatteryText(-1);
@@ -3036,7 +3072,7 @@ void UpdateWidget() {
                 children.Append(text);
             }
         } else {
-            switch (g_settings.appearance) {
+            switch (g_uiSettings.appearance) {
                 case 0:
                     children.Append(CreateMouseIcon(battery, size));
                     children.Append(CreateBatteryText(battery));
@@ -3052,7 +3088,7 @@ void UpdateWidget() {
                     children.Append(CreateBatteryText(battery));
                     break;
             }
-            if (g_settings.taskbarShowDpi && g_settings.dpiMonitoring) {
+            if (g_uiSettings.taskbarShowDpi && g_uiSettings.dpiMonitoring) {
                 g_trayDpi = CreateBatteryText(-1);
                 g_trayDpi.Foreground(IndicatorBrush(-1));
                 children.Append(g_trayDpi);
@@ -3161,7 +3197,7 @@ void UpdateControlPanel() {
         g_panelChargeRest.Width(GridLength{static_cast<double>(100-charge),GridUnitType::Star});
         g_panelCharge.Visibility(charge > 0 ? Visibility::Visible : Visibility::Collapsed);
     }
-    COLORREF batteryColor = BatteryDisplayColor(connected ? battery : -1, g_panelLight);
+    COLORREF batteryColor = BatteryDisplayColor(connected ? battery : -1, g_panelLight, g_uiSettings.batteryColorMode);
     if (g_panelLastBatteryColor != static_cast<int>(batteryColor)) {
         g_panelLastBatteryColor = static_cast<int>(batteryColor);
         Color c{255,GetRValue(batteryColor),GetGValue(batteryColor),GetBValue(batteryColor)};
@@ -3217,7 +3253,7 @@ void UpdateControlPanel() {
     else if (state == 4) status = L"Stage table write not confirmed; refresh before retrying";
     else if (state == 5) status = L"Polling rate change not confirmed; refresh before retrying";
     else if (g_panelStages.empty()) status = L"No DPI stages available";
-    else if (g_settings.dpiStagesAuto && !snapshot.hardware) status = L"Using fallback DPI stages";
+    else if (g_uiSettings.dpiStagesAuto && !snapshot.hardware) status = L"Using fallback DPI stages";
     else if (active < 0 && x > 0 && y > 0) status = L"Current DPI is outside configured stages";
     if (g_panelShowHardwareControls && connected && !g_panelCanWrite && !pending && state != 3 && state != 4 && state != 5) {
         if (!status.empty()) status += L"  |  ";
@@ -3333,7 +3369,7 @@ Grid CreatePanelChargeTrack(double height) {
     Grid::SetColumnSpan(track,2); trackGrid.Children().Append(track);
     g_panelCharge=Border();
     g_panelCharge.CornerRadius(CornerRadius{r,r,r,r});
-    const COLORREF batteryColor = BatteryDisplayColor(g_battery.load(), g_panelLight);
+    const COLORREF batteryColor = BatteryDisplayColor(g_battery.load(), g_panelLight, g_uiSettings.batteryColorMode);
     g_panelCharge.Background(SolidColorBrush(Color{255,GetRValue(batteryColor),GetGValue(batteryColor),GetBValue(batteryColor)}));
     g_panelCharge.Visibility(Visibility::Collapsed);
     trackGrid.Children().Append(g_panelCharge);
@@ -3378,9 +3414,9 @@ Border PanelMetricCard(StackPanel const& content) {
 }
 
 void BuildPanelMetrics(StackPanel const& panel, StackPanel const& actions) {
-    const bool compact = g_settings.panelLayout == L"compact";
-    const bool dashboard = g_settings.panelLayout == L"dashboard";
-    const bool refreshInMetrics = !g_settings.panelShowName;
+    const bool compact = g_uiSettings.panelLayout == L"compact";
+    const bool dashboard = g_uiSettings.panelLayout == L"dashboard";
+    const bool refreshInMetrics = !g_uiSettings.panelShowName;
     g_panelBattery = PanelText(compact ? 20 : 24,true);
     g_panelDpi = PanelText(compact ? 20 : 24,true);
     // Asymmetric X/Y DPI values can wrap rather than clip in a narrow card.
@@ -3472,7 +3508,7 @@ void RebuildPanelStages(const std::vector<int>& values) {
             stageLabel.Foreground(SolidColorBrush(g_panelLight ? Color{255,30,30,30} : Color{255,245,245,245}));
             button.Content(stageLabel); button.FontSize(12);
             button.MinWidth(0);
-            button.MinHeight(g_settings.panelLayout == L"compact" ? 30 : 36);
+            button.MinHeight(g_uiSettings.panelLayout == L"compact" ? 30 : 36);
             button.Padding(Thickness{2,6,2,6});
             double buttonRadius = 8;
             button.CornerRadius(CornerRadius{buttonRadius,buttonRadius,buttonRadius,buttonRadius});
@@ -3560,7 +3596,7 @@ void BuildPanelPollRate(StackPanel const& panel, ControlTemplate const& stableBu
         label.Text(hstring(std::to_wstring(rate)+L" Hz"));
         label.HorizontalAlignment(HorizontalAlignment::Center);
         button.Content(label);
-        button.MinWidth(0); button.MinHeight(g_settings.panelLayout==L"compact"?28:32);
+        button.MinWidth(0); button.MinHeight(g_uiSettings.panelLayout==L"compact"?28:32);
         button.Padding(Thickness{2,4,2,4});
         button.CornerRadius(CornerRadius{8,8,8,8});
         button.BorderThickness(Thickness{0,0,0,0});
@@ -3586,13 +3622,13 @@ void BuildPanelPollRate(StackPanel const& panel, ControlTemplate const& stableBu
 
 void BuildControlPanel() {
     DestroyControlPanel();
-    g_panelEnabled = g_settings.flyoutEnabled;
+    g_panelEnabled = g_uiSettings.flyoutEnabled;
     if (!g_panelEnabled) return;
-    g_panelShowHardwareControls = g_settings.panelShowHardwareControls;
-    g_panelCanWrite = g_settings.flyoutDpiWrite && g_settings.dpiMonitoring;
-    g_panelPollRateCanWrite = g_settings.flyoutDpiWrite;
+    g_panelShowHardwareControls = g_uiSettings.panelShowHardwareControls;
+    g_panelCanWrite = g_uiSettings.flyoutDpiWrite && g_uiSettings.dpiMonitoring;
+    g_panelPollRateCanWrite = g_uiSettings.flyoutDpiWrite;
     g_panelStages = GetStageSnapshot().values;
-    auto theme = g_settings.panelTheme == L"match" ? g_settings.osdTheme : g_settings.panelTheme;
+    auto theme = g_uiSettings.panelTheme == L"match" ? g_uiSettings.osdTheme : g_uiSettings.panelTheme;
     const auto material = GetMouseTheme(theme);
     g_panelLight = material.light;
     COLORREF accent = GetOSDAccentColor();
@@ -3605,8 +3641,8 @@ void BuildControlPanel() {
         g_flyout.ShouldConstrainToRootBounds(false);
         g_flyout.AreOpenCloseAnimationsEnabled(false);
         StackPanel panel;
-        panel.Width(g_settings.flyoutWidth);
-        panel.Spacing(g_settings.panelLayout == L"compact" ? 6 : 10);
+        panel.Width(g_uiSettings.flyoutWidth);
+        panel.Spacing(g_uiSettings.panelLayout == L"compact" ? 6 : 10);
         panel.RequestedTheme(g_panelLight ? ElementTheme::Light : ElementTheme::Dark);
         Color background{255,GetRValue(material.background),GetGValue(material.background),GetBValue(material.background)};
         Brush backgroundBrush = SolidColorBrush(background);
@@ -3641,7 +3677,7 @@ void BuildControlPanel() {
         ColumnDefinition left; left.Width(GridLength{1,GridUnitType::Star});
         ColumnDefinition right; right.Width(GridLength{1,GridUnitType::Auto});
         header.ColumnDefinitions().Append(left); header.ColumnDefinitions().Append(right);
-        if (g_settings.panelShowName) {
+        if (g_uiSettings.panelShowName) {
             auto title=PanelText(14,true); title.Text(L"DeathAdder V2 X");
             header.Children().Append(title);
         }
@@ -3682,7 +3718,7 @@ void BuildControlPanel() {
         actions.VerticalAlignment(VerticalAlignment::Center);
         actions.Children().Append(g_panelEditButton);
         actions.Children().Append(g_panelRefresh);
-        if (g_settings.panelShowName) {
+        if (g_uiSettings.panelShowName) {
             Grid::SetColumn(actions,1); header.Children().Append(actions);
             panel.Children().Append(header);
         }
@@ -3722,8 +3758,8 @@ Grid BuildWidget() {
 
     // No fixed width: XAML measures the entire horizontal content.
     widget.HorizontalAlignment(HorizontalAlignment::Center);
-    widget.Margin(Thickness{static_cast<double>(g_settings.taskbarMarginLeft), 0,
-                            static_cast<double>(g_settings.taskbarMarginRight), 0});
+    widget.Margin(Thickness{static_cast<double>(g_uiSettings.taskbarMarginLeft), 0,
+                            static_cast<double>(g_uiSettings.taskbarMarginRight), 0});
 
     widget.VerticalAlignment(
         VerticalAlignment::Stretch
@@ -3737,9 +3773,9 @@ Grid BuildWidget() {
 
     g_content = StackPanel();
     g_content.Orientation(Orientation::Horizontal);
-    g_content.Spacing(static_cast<double>(g_settings.taskbarSpacing));
+    g_content.Spacing(static_cast<double>(g_uiSettings.taskbarSpacing));
     TranslateTransform alignment;
-    alignment.Y(static_cast<double>(g_settings.taskbarVerticalOffset));
+    alignment.Y(static_cast<double>(g_uiSettings.taskbarVerticalOffset));
     g_content.RenderTransform(alignment);
 
     g_content.HorizontalAlignment(
@@ -3939,7 +3975,7 @@ int TrayAnchorPriority(FrameworkElement const& child, bool clock) {
 uint32_t TrayInsertIndex(Panel const& panel, Grid const& grid) {
     auto children = panel.Children();
     const uint32_t count = grid ? grid.ColumnDefinitions().Size() : children.Size();
-    auto position = g_settings.taskbarPosition;
+    auto position = g_uiSettings.taskbarPosition;
     if (position == L"beforeTray") return 0;
     if (position == L"afterTray") return count;
     if (position != L"beforeClock" && position != L"beforeQuick") return 0;
@@ -4258,6 +4294,7 @@ struct UpdateRequest {
     bool rebuild;
     bool refreshBattery;
     bool refreshDpi;
+    const Settings& settings;
     bool success = false;
 };
 
@@ -4282,6 +4319,7 @@ void UpdateOnUiThread(void* parameter) {
         }
 
         if (!attached || request.rebuild) {
+            g_uiSettings = request.settings;
             if (!AttachWidget(request.hwnd)) return;
 
         } else if (request.refreshBattery) {
@@ -4972,7 +5010,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
                         hwnd,
                         rebuild,
                         pendingBatteryUi,
-                        pendingDpiUi
+                        pendingDpiUi,
+                        g_settings
                     };
 
                     if (RunOnTaskbarThread(
@@ -5123,7 +5162,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
 BOOL Wh_ModInit() {
     Wh_Log(
-        L"Razer Mouse Control v0.9.6.4 initializing"
+        L"Razer Mouse Control v0.9.6.5 initializing"
     );
 
     HWND shell = GetShellWindow();
@@ -5237,6 +5276,26 @@ void Wh_ModSettingsChanged() {
 // PREPARE FOR UNLOAD
 // ==========================================
 
+// A plain infinite wait on a GUI thread can deadlock against the worker's
+// synchronous taskbar dispatch. Service sent messages only, not queued input.
+// Never detach a live worker: its code/resources belong to this mod.
+void WaitForWorkerExit() {
+    if (!g_workerThread) return;
+    for (;;) {
+        DWORD result = MsgWaitForMultipleObjectsEx(1, &g_workerThread, INFINITE,
+                                                   QS_SENDMESSAGE, 0);
+        if (result == WAIT_OBJECT_0) return;
+        if (result == WAIT_OBJECT_0 + 1) {
+            MSG msg{};
+            PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+            continue;
+        }
+        Wh_Log(L"Worker message-aware wait failed; waiting for safe shutdown");
+        WaitForSingleObject(g_workerThread, INFINITE);
+        return;
+    }
+}
+
 void Wh_ModBeforeUninit() {
     g_unloading = true;
 
@@ -5244,10 +5303,7 @@ void Wh_ModBeforeUninit() {
         SetEvent(g_stopEvent);
 
     if (g_workerThread) {
-        WaitForSingleObject(
-            g_workerThread,
-            INFINITE
-        );
+        WaitForWorkerExit();
     }
 }
 
@@ -5262,10 +5318,7 @@ void Wh_ModUninit() {
         SetEvent(g_stopEvent);
 
     if (g_workerThread) {
-        WaitForSingleObject(
-            g_workerThread,
-            INFINITE
-        );
+        WaitForWorkerExit();
 
         CloseHandle(g_workerThread);
 
@@ -5295,6 +5348,6 @@ void Wh_ModUninit() {
     g_taskbarWnd = nullptr;
 
     Wh_Log(
-        L"Razer Mouse Control v0.9.6.4 stopped"
+        L"Razer Mouse Control v0.9.6.5 stopped"
     );
 }

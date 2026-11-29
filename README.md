@@ -4,7 +4,7 @@
 
 Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator into the Windows 11 taskbar, adds an on-screen notification for DPI changes, and provides a compact control panel for supported hardware settings. It is designed to be useful without keeping the vendor configuration interface open.
 
-**Current release candidate:** 0.9.6.4 · **Tested device:** Razer DeathAdder V2 X HyperSpeed (2.4 GHz USB receiver) · **Platform:** Windows 11 x64
+**Current release candidate (pending Windows regression tests):** 0.9.6.5 · **Tested device:** Razer DeathAdder V2 X HyperSpeed (2.4 GHz USB receiver) · **Platform:** Windows 11 x64
 
 > Compatibility is intentionally limited to the tested mouse. Other Razer models and Bluetooth mode are not supported by this release. This is an independent community project, not an official Razer product.
 
@@ -212,7 +212,7 @@ The mod uses a local HID worker, cached readings, and on-demand XAML updates. DP
 
 ## Settings reference
 
-All names below refer to the English settings in version 0.9.6.4. Defaults are the declared Windhawk defaults; existing user settings may differ.
+All names below refer to the English settings in version 0.9.6.5. Defaults are the declared Windhawk defaults; existing user settings may differ.
 
 ### Taskbar
 
