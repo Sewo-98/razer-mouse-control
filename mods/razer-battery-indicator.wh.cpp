@@ -6,10 +6,62 @@
 // @version 0.9.6.5
 // @author Sewo-98
 // @github https://github.com/Sewo-98
+// @license GPL-3.0-or-later
 // @include explorer.exe
 // @architecture x86-64
 // @compilerOptions -lhid -lsetupapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lshell32 -lgdi32 -lgdiplus -ladvapi32 -ldwmapi
 // ==/WindhawkMod==
+
+/*
+Copyright (C) 2026 Sewo-98 (project contributions).
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+Project license: https://github.com/Sewo-98/razer-mouse-control/blob/main/LICENSE
+
+Third-party attribution (rights remain with respective copyright holders):
+Taskbar host discovery approach adapted from Taskbar Media Widget by uMk0 (MIT).
+https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp
+The consulted upstream file identifies uMk0 as author and MIT as its license.
+MIT permission and disclaimer for the adapted portions:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+HID protocol references: OpenRazer (GPL-2.0-or-later), including
+razermouse_driver.c (Copyright (c) 2015 Terri Cain <terri@dolphincorp.co.uk>),
+and uncoil (GPL-3.0-or-later), protocol documentation.
+https://github.com/openrazer/openrazer
+https://uncoil.justinthevoid.com/docs/protocol/
+Additional attribution and provenance review:
+https://github.com/Sewo-98/razer-mouse-control/blob/main/THIRD_PARTY_NOTICES.md
+*/
 
 // ==WindhawkModReadme==
 /*
@@ -29,7 +81,7 @@ The mod runs in Explorer. Glass OSD corners are intentionally square, and taskba
 
 Full documentation and screenshots: [Sewo-98/razer-mouse-control](https://github.com/Sewo-98/razer-mouse-control).
 
-Developed by Sewo-98 via vibe coding with ChatGPT, with iterative testing on real hardware. Independent community project; not affiliated with Razer. Protocol references: OpenRazer and uncoil. Taskbar host discovery approach adapted from Taskbar Media Widget by uMk0.
+Developed by Sewo-98 via vibe coding with ChatGPT, with iterative testing on real hardware. Licensed under GNU GPL v3.0 or later (GPL-3.0-or-later); see the project LICENSE and third-party notices. Independent community project; not affiliated with Razer. Protocol references: OpenRazer and uncoil. Taskbar host discovery approach adapted from Taskbar Media Widget by uMk0.
 */
 // ==/WindhawkModReadme==
 

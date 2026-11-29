@@ -8,7 +8,8 @@
 - Validate HID payload length, report type, packet count and CRC; report transaction echo mismatches diagnostically.
 - Preserve stage record indices and trailing record bytes when writing DPI stages.
 - Add taskbar COM pointer/vtable checks before QueryInterface.
-- No UI, settings or compatibility changes intended. Windows regression testing and license review are pending.
+- No UI, settings or compatibility changes intended. Windows regression testing is pending.
+- Selected GPL-3.0-or-later; added license text, explicit source declaration and third-party notices. Historical source provenance review is still pending.
 
 ## 0.9.6.4 — Initial public release candidate
 

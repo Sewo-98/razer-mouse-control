@@ -15,9 +15,9 @@ Based on the source in the v0.9.6.4 final GitHub archive. The Windhawk settings 
 
 Extracted actual HID report and stage-table read functions: 16 scenarios passed, including bad length, packet/protocol fields, CRC, command/status, stop state, both index bases and invalid indices. Transaction mismatch compatibility case passed. Extracted UI dispatcher: valid, wrong token, wrong HWND, wrong thread, invalid LPARAM, duplicate and stale cases passed. These are mocked inputs and do not test Windows hooks, XAML, timing, HID hardware writes or actual unload behavior. Settings block compared exactly against v0.9.6.4.
 
-## Licensing — publication blocker
+## Licensing — selected; provenance verification remains a release gate
 
-Source credits Taskbar Media Widget by uMk0, OpenRazer and uncoil. Upstream OpenRazer mouse driver is GPL-2.0-or-later: https://github.com/openrazer/openrazer/blob/master/driver/razermouse_driver.c . Taskbar reference: https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp . Protocol reference: https://uncoil.justinthevoid.com/docs/protocol/ . Identify exact revisions and any copied/adapted copyrightable code, check all applicable terms and retain required notices. GPL-3.0-or-later is a candidate, not an established license for this project. No LICENSE file added until provenance is confirmed. Do not submit to Windhawk with default MIT metadata.
+Sewo-98 selected GPL-3.0-or-later on 2026-11-29. LICENSE contains the full GPL v3 text; the source declares the "or later" option through SPDX, Windhawk metadata and the license notice. THIRD_PARTY_NOTICES.md and source comments document the known upstream attributions. Public upstream sources consulted on 2026-11-29 indicate MIT for Taskbar Media Widget by uMk0, GPL-2.0-or-later for the OpenRazer mouse driver, and GPL-3.0-or-later for uncoil. These licenses are generally compatible with GPLv3 subject to their terms. Exact historical revisions, original notices and any copied/adapted copyrightable material are not fully established. Do not interpret this selection as full legal clearance or submit under Windhawk's default MIT license.
 
 ## Release gates
 
@@ -28,6 +28,7 @@ Source credits Taskbar Media Widget by uMk0, OpenRazer and uncoil. Upstream Open
 - [ ] Test repeated settings changes, Follow Windows, disable/enable, disconnect/reconnect, Explorer restart and sleep/resume.
 - [ ] Inspect Windhawk logs for HID transaction echo mismatch and widget attachment errors.
 - [ ] Verify unload behavior, including a stalled driver; remaining private ABI risks and third-party mod interactions.
-- [ ] Confirm licensing, provenance and notices; add LICENSE and explicit source license declaration.
+- [x] Select GPL-3.0-or-later and add LICENSE, explicit source license declaration and documented third-party notices.
+- [ ] Verify historical upstream revisions, all copied/adapted portions and required original notices before public distribution.
 - [ ] Review image crops for personal data before public release.
 - [ ] Create public release only after release gates are satisfied.

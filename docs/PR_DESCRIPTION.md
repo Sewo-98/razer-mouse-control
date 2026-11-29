@@ -20,6 +20,6 @@ Project repository: https://github.com/Sewo-98/razer-mouse-control
 
 AI disclosure: the project was developed via vibe coding with ChatGPT and iterative real-hardware testing by Sewo-98.
 
-Acknowledgements: OpenRazer and uncoil (HID protocol references) and Taskbar Media Widget by uMk0 (taskbar host discovery approach). License and notices: **FILL IN after verifying source provenance**.
+Acknowledgements: OpenRazer and uncoil (HID protocol references) and Taskbar Media Widget by uMk0 (taskbar host discovery approach). Project license: GPL-3.0-or-later, explicitly declared in the mod metadata and source comments. See https://github.com/Sewo-98/razer-mouse-control/blob/main/THIRD_PARTY_NOTICES.md for upstream credits. **Do not submit until the remaining provenance review and testing are complete.**
 
 This pull request contains a single mod source file, including its embedded documentation and settings.

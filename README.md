@@ -330,4 +330,4 @@ Future development may add other Razer models with explicit per-device capabilit
 
 ## License
 
-Publication candidate: the final license and third-party notices must be confirmed before public distribution. See [source provenance and release review](docs/RELEASE_REVIEW.md). No license grant is asserted by this private draft.
+Razer Mouse Control is licensed under the [GNU General Public License version 3 or later (GPL-3.0-or-later)](LICENSE). Copyright (C) 2026 Sewo-98 (project contributions). The software is provided without warranty. See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream credits and licensing terms, and [release review](docs/RELEASE_REVIEW.md) for the remaining provenance checks before public distribution.
