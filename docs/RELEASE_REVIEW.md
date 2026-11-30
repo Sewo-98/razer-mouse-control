@@ -31,9 +31,10 @@ Sewo-98 selected GPL-3.0-or-later on 2026-11-29. LICENSE contains the full GPL v
 
 - [x] Actual DPI editor screenshot added in v0.9.6.4 final package.
 - [x] Targeted source hardening and mock tests for the specified paths.
-- [ ] Compile full mod in Windhawk and record Windows build/Windhawk version.
-- [ ] Verify battery, DPI/OSD, polling rate and one DPI-stage edit/readback, restore original stage afterward.
-- [ ] Test repeated settings changes, Follow Windows, disable/enable, disconnect/reconnect, Explorer restart and sleep/resume.
+- [x] Compile full mod in Windhawk. Tested environment: Windows 11 Home 26H2 x64, build 26300.10075; Windhawk 1.7.3.
+- [x] Developer-reported regression tests: battery, DPI/OSD, polling rate and DPI-stage editing with restoration of original settings.
+- [x] Developer-reported regression tests: settings changes, Follow Windows, disable/enable, disconnect/reconnect and Explorer restart.
+- [ ] Additional sleep/resume testing.
 - [ ] Inspect Windhawk logs for HID transaction echo mismatch and widget attachment errors.
 - [ ] Verify unload behavior, including a stalled driver; remaining private ABI risks and third-party mod interactions.
 - [x] Select GPL-3.0-or-later and add LICENSE, explicit source license declaration and documented third-party notices.

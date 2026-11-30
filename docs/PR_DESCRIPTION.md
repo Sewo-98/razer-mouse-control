@@ -9,9 +9,9 @@ The mod runs in the x86-64 Explorer process. Device communication is local via H
 ## Testing
 
 - Device: Razer DeathAdder V2 X HyperSpeed, USB receiver.
-- Windows version/build: **FILL IN**.
-- Windhawk version: **FILL IN**.
-- Tested scenarios: **FILL IN based on actual testing; include install/uninstall, taskbar placement, all panel and OSD layouts, DPI edits, rate edits, reconnect and low-battery notifications**.
+- Windows version/build: Windows 11 Home 26H2 x64 (26300.10075).
+- Windhawk version: 1.7.3.
+- Tested scenarios: compilation, battery monitoring, DPI switching and OSD, panel DPI controls, hardware DPI stage editing, polling rate changes, Windows accent synchronization, settings changes, device reconnection, repeated mod disable/enable and Explorer restart. Developer-reported regression tests passed.
 - Other models and Bluetooth have not been tested or implemented in this release.
 
 ## Source and credits

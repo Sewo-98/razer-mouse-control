@@ -8,7 +8,7 @@
 - Validate HID payload length, report type, packet count and CRC; report transaction echo mismatches diagnostically.
 - Preserve stage record indices and trailing record bytes when writing DPI stages.
 - Add taskbar COM pointer/vtable checks before QueryInterface.
-- No UI, settings or compatibility changes intended. Windows regression testing is pending.
+- No UI, settings or compatibility changes intended. Developer regression testing passed on Windows 11 Home 26H2 (build 26300.10075) with Windhawk 1.7.3.
 - Selected GPL-3.0-or-later; added license text, explicit source declaration and third-party notices. Historical source provenance review is still pending.
 
 ## 0.9.6.4 — Initial public release candidate
