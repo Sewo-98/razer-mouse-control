@@ -324,9 +324,26 @@ Razer Mouse Control is a personal **vibe coding** project created by [Sewo-98](h
 
 Razer and DeathAdder are trademarks of their respective owner. This project is independent and is not affiliated with or endorsed by Razer.
 
-## Roadmap
+## Development Roadmap
 
-Future development may add other Razer models with explicit per-device capability detection and compatibility testing. No claim of support is made for untested devices.
+Razer Mouse Control is under active development. Future updates will focus on usability, customization, device compatibility and overall reliability.
+
+### Planned improvements
+
+- [ ] **Improved screenshots and project presentation** — improve the quality, consistency and presentation of screenshots in the GitHub README, release descriptions and Windhawk mod page.
+- [ ] **Dedicated configuration window** — introduce an easily accessible settings window directly from the taskbar control panel, without requiring users to open the Windhawk interface. Configuration should remain synchronized with Windhawk mod settings.
+- [ ] **Extended Razer device support** — expand compatibility to additional Razer mouse models, including automatic device detection and device-specific hardware capability detection.
+
+### Continuous improvements
+
+- Performance optimization and resource efficiency.
+- Stability and Windows compatibility improvements.
+- User interface and customization refinements.
+- Community-driven features and bug fixes.
+
+The roadmap is subject to change based on community feedback, hardware availability and technical feasibility. No fixed release dates are currently planned.
+
+Feature requests and suggestions are welcome in [GitHub Issues](https://github.com/Sewo-98/razer-mouse-control/issues).
 
 ## License
 
