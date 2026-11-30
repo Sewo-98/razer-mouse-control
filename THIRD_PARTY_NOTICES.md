@@ -54,3 +54,13 @@ SOFTWARE.
 ## Release gate
 
 The license choice and currently documented attribution have been recorded. The upstream references above were checked on 2026-11-29 against their public current versions. The Taskbar Media Widget initial published revision is now linked above. The exact revisions actually consulted during development are not established. Before public distribution, review original source history and any copied/adapted copyrightable portions, verify compatible terms and retain all required original notices. This record is not a legal clearance or a complete provenance audit.
+
+## Additional protocol reference reviewed on 2026-11-30
+
+- OpenRazer: https://github.com/openrazer/openrazer/blob/master/driver/razerchromacommon.c
+- License: GPL-2.0-or-later.
+- Copyright (c) 2015 Terri Cain.
+- Relevant areas: battery reports, DPI stages and polling rate.
+- The current implementation was compared against this
+  protocol reference. The exact historical revision used
+  during development remains unconfirmed.
