@@ -64,3 +64,10 @@ The license choice and currently documented attribution have been recorded. The 
 - The current implementation was compared against this
   protocol reference. The exact historical revision used
   during development remains unconfirmed.
+
+## Multirow taskbar for Windows 11 — ARM64 layout reference
+
+- Author: m417z.
+- Source: [taskbar-multirow.wh.cpp, pinned commit 78f40bffb1abca521b5d833e58708df50bec028e](https://github.com/ramensoftware/windhawk-mods/blob/78f40bffb1abca521b5d833e58708df50bec028e/mods/taskbar-multirow.wh.cpp#L653-L681), version 1.2.1.
+- Upstream states its source is published under the GNU General Public License v3.0; do not infer an upstream “or later” grant.
+- Use: factual ARM64 instruction encoding and taskbar-layout reference for a separately implemented, checked offset decoder. The x64 and ARM64 symbol names were checked against this revision. Project contributions remain GPL-3.0-or-later; upstream rights and original licensing terms remain unchanged. The reference does not establish hardware compatibility or complete legal clearance.

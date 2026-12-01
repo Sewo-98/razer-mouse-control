@@ -4,7 +4,7 @@
 
 Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator into the Windows 11 taskbar, adds on-screen notifications for DPI changes and low battery, and provides a compact control panel for supported hardware settings. It is designed to be useful without keeping the vendor configuration interface open.
 
-**Current release candidate (developer-tested):** 0.9.7.1 · **Tested device:** Razer DeathAdder V2 X HyperSpeed (2.4 GHz USB receiver) · **Platform:** Windows 11 x64
+**Current release candidate (pending fresh runtime tests):** 0.9.7.2 · **Tested device:** Razer DeathAdder V2 X HyperSpeed (2.4 GHz USB receiver) · **Platform:** Windows 11 x64; native ARM64 experimental
 
 > Compatibility is intentionally limited to the tested mouse. Other Razer models and Bluetooth mode are not supported by this release. This is an independent community project, not an official Razer product.
 
@@ -31,15 +31,16 @@ Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator 
 
 | Requirement | Supported / tested |
 | --- | --- |
-| Operating system | Windows 11 with the native XAML taskbar, 64-bit x86-64 |
+| Operating system | Windows 11 with the native XAML taskbar, x64; experimental native ARM64 |
 | Device | Razer DeathAdder V2 X HyperSpeed |
 | Connection | 2.4 GHz USB receiver, VID `1532`, PID `009C` |
 | Other DeathAdder variants, other Razer mice | Not supported in this release |
 | Bluetooth | Not supported |
-| Windows 10, ARM64 | Not supported by this build; the private taskbar host decoder is x64-specific |
+| Windows 10 | Not supported |
+| Windows 11 ARM64 | Experimental implementation; not hardware-tested |
 | Razer Synapse | Not required for the implemented functions; avoid simultaneous hardware writes while testing |
 
-The developer reports successful regression testing of v0.9.7.0 and successful retesting of the low-battery reconnect behavior in v0.9.7.1 on the supported physical mouse. Previously recorded test environment: Windows 11 Home 26H2 x64 (build 26300.10075), Windhawk 1.7.3. Compatibility with every Windows build, firmware revision, multi-monitor configuration and third-party taskbar modification has not been established. Additional device support is planned, not implemented. ARM64 remains unsupported.
+The developer reports successful regression testing of v0.9.7.0 and successful retesting of the low-battery reconnect behavior in v0.9.7.1 on the supported physical mouse. Previously recorded test environment: Windows 11 Home 26H2 x64 (build 26300.10075), Windhawk 1.7.3. Compatibility with every Windows build, firmware revision, multi-monitor configuration and third-party taskbar modification has not been established. Additional device support is planned, not implemented. Version 0.9.7.2 adds a native ARM64 instruction decoder based on the referenced private taskbar layout. It fails closed on unknown patterns; hardware compatibility is unverified. Fresh v0.9.7.2 runtime tests are pending.
 
 ## Installation
 
@@ -56,11 +57,13 @@ The catalog installation method becomes available only once the official submiss
 
 ### From source (before catalog publication or for development)
 
-1. Download `razer-battery-indicator.wh.cpp` from the project's release or source tree. Use a reviewed copy, not an unknown executable.
+1. Download `razer-mouse-control.wh.cpp` from the project's release or source tree. Use a reviewed copy, not an unknown executable.
 2. In Windhawk, select **Develop** and create a new mod (or load the source file directly if that option is available in your version).
 3. Replace the entire editor content with the downloaded source and compile the mod.
 4. Enable it and connect your USB receiver. Check the compilation output if the indicator does not appear.
 5. If an earlier local copy is installed, disable it first rather than running two instances of the same mod.
+
+**Mod ID:** `razer-mouse-control` (since v0.9.7.2). Settings associated with the previous development ID `razer-battery-indicator` do not migrate automatically. Record preferences and configure the new instance as needed; this does not reset hardware settings stored on the mouse.
 
 For developer instructions see the [Windhawk mod creation guide](https://github.com/ramensoftware/windhawk/wiki/Creating-a-new-mod).
 
@@ -194,7 +197,7 @@ The editor preserves the existing number of stages and active stage during table
 | 500 Hz | 2 ms |
 | 1000 Hz | 1 ms |
 
-The panel and tooltip display the rate read from the receiver. To change it, enable hardware controls and click a supported rate in the panel. The mod verifies the change by reading the device again. If a rate cannot be read, the rate buttons are hidden and the current value is shown as `-- Hz`. No rate is forced on startup or settings save.
+The panel and tooltip display the rate read from the receiver. To change it, enable hardware controls and click a supported rate in the panel. The mod verifies the change by reading the device again. If a rate cannot be read, the rate buttons are hidden and the current value is shown as `-- Hz`. No rate is forced on startup or settings save. A hardware polling-rate change may persist after disabling the mod; verify and restore the desired rate manually.
 
 Mouse polling rate is the report frequency of the device. It is **not** the mod's own HID sensitivity-query interval and does not directly set the speed of the OSD.
 
@@ -212,11 +215,11 @@ The warning is latched during the same low-battery episode. A confirmed level ab
 
 The HID worker retains one selected device handle for subsequent reads and explicit writes. Candidate HID paths are filtered by VID/PID before opening; device attributes and feature reports are still validated. A worker-owned message-only window listens for matching HID arrival/removal events to trigger immediate handling. While disconnected, the configured periodic retry remains active (default 3 seconds), including when the receiver is absent; this allows recovery when the receiver stays attached but the mouse sleeps or is switched off, and when notifications are unavailable. This is a reduced-scope fallback, not a fully event-only discovery mechanism.
 
-DPI is normally queried every 200 ms by default and temporarily at up to 100 ms intervals for 1.5 seconds after a change (or the configured shorter interval). Adaptive DPI polling is enabled by default and slows polling to at least 750 ms after 30 seconds without DPI changes when the panel is closed. Existing explicit settings are retained, including 250 ms. Hardware stage-table reads are scheduled roughly every 30 seconds; polling-rate reads roughly every 30 seconds with the panel open and every 60 seconds when it is closed. Additional queries are deferred during rapid DPI activity and visible OSD. Windows accent updates use an event subscription and the existing worker. These are scheduling targets, not measured hardware response times; battery-life impact has not been measured.
+DPI is normally queried every 200 ms by default and temporarily at up to 100 ms intervals for 1.5 seconds after a change (or the configured shorter interval). Adaptive DPI polling is enabled by default and slows polling to at least 750 ms after 30 seconds without DPI changes when the panel is closed. Explicit intervals within the same mod ID are retained, including 250 ms; the new ID starts with its own settings. Hardware stage-table reads are scheduled roughly every 30 seconds; polling-rate reads roughly every 30 seconds with the panel open and every 60 seconds when it is closed. Additional queries are deferred during rapid DPI activity and visible OSD. Windows accent updates use an event subscription and the existing worker. These are scheduling targets, not measured hardware response times; battery-life impact has not been measured.
 
 ## Settings reference
 
-All names below refer to the English settings in version 0.9.7.1. Defaults are the declared Windhawk defaults; existing user settings may differ.
+All names below refer to the English settings in version 0.9.7.2. Defaults are the declared Windhawk defaults; existing user settings may differ.
 
 ### Taskbar
 
@@ -309,7 +312,13 @@ All names below refer to the English settings in version 0.9.7.1. Defaults are t
 
 ## Safety, privacy and limitations
 
-This mod runs inside `explorer.exe`. It uses local Windows HID feature reports and changes device settings only through explicit hardware controls. The mod no longer registers a notification identity. On initialization it attempts to remove only its legacy per-user AUMID key (`HKCU\Software\Classes\AppUserModelId\Windhawk.RazerMouseControl`), created by earlier releases; cleanup failures are logged. No new notification registry key is created. Disabling the mod does not undo settings already written to the mouse. The source has no apparent networking or telemetry implementation; this is a source-level observation, not an independent security audit.
+This mod runs inside `explorer.exe`. It uses local Windows HID feature reports and changes device settings only through explicit hardware controls. The mod does not create, update or delete a notification identity in the registry. If you used a development version that registered a toast sender, you may remove only the old `HKCU\Software\Classes\AppUserModelId\Windhawk.RazerMouseControl` key manually after disabling that version. No migration is performed by v0.9.7.2. Disabling the mod does not undo settings already written to the mouse. The source has no apparent networking or telemetry implementation; this is a source-level observation, not an independent security audit.
+
+For development builds only, if the old notification key still exists, run the following command after disabling the old mod (an absent key needs no action):
+
+```cmd
+reg delete "HKCU\Software\Classes\AppUserModelId\Windhawk.RazerMouseControl" /f
+```
 
 This is not a full replacement for Synapse. RGB effects, macro editing, button remapping, firmware upgrades and other unimplemented features are outside the scope of this version.
 
@@ -325,6 +334,7 @@ Razer Mouse Control is a personal **vibe coding** project created by [Sewo-98](h
 - [OpenRazer](https://github.com/openrazer/openrazer) — hardware protocol reference.
 - [uncoil protocol documentation](https://uncoil.justinthevoid.com/docs/protocol/) — additional DPI stage protocol reference.
 - [Taskbar Media Widget](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-media-widget.wh.cpp) — taskbar host discovery approach, as credited in the source.
+- [Multirow taskbar for Windows 11 (m417z)](https://github.com/ramensoftware/windhawk-mods/blob/78f40bffb1abca521b5d833e58708df50bec028e/mods/taskbar-multirow.wh.cpp#L653-L681) — ARM64 instruction-layout reference (GPLv3).
 
 Razer and DeathAdder are trademarks of their respective owner. This project is independent and is not affiliated with or endorsed by Razer.
 

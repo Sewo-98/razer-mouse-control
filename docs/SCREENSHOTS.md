@@ -125,3 +125,5 @@ Original PNG captures, preserved byte-for-byte. The theme captures show the Mode
 ![Low battery warning – Minimal Light](../assets/screenshots/low-battery-minimal-light.png)
 
 These v0.9.7.1 screenshots are actual captures, not mockups. The 33% warning was demonstrated with a custom threshold; the default threshold is 15%.
+
+The v0.9.7.2 cleanup intentionally retains the existing interface. The screenshots above are from previous builds, not new runtime validation of v0.9.7.2.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.7.2 — Code Cleanup
+
+- Rename the mod ID to `razer-mouse-control` and source file to `razer-mouse-control.wh.cpp` before catalog publication. Previous development settings are not automatically migrated.
+- Remove legacy AUMID registry cleanup, obsolete theme migration, redundant comments and window-class version suffixes.
+- Release the backing storage of XAML vectors on the taskbar UI thread; retain `no_destroy` for process exit safety.
+- Use Windhawk SDK RAII string settings and remove unused shell32 and registry library dependencies.
+- Identify the supported mouse in the mod description.
+- Add a native ARM64 taskbar instruction decoder and enable `x86-64` architecture metadata. Unsupported private layouts fail closed; ARM64 runtime is untested.
+- Refresh publication documentation and attribution. Fresh runtime tests for this version are pending.
+
 ## 0.9.7.1 — Low-battery reconnect fix
 
 - Re-arm the low-battery warning after confirmed HID removal or repeated battery query failures, upon a valid reconnect sample. Preserve the existing episode latch across settings changes and isolated failures.
