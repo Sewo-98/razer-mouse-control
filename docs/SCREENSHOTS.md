@@ -110,7 +110,18 @@ Original PNG captures, preserved byte-for-byte. The theme captures show the Mode
 
 ![Disconnected icon](../assets/screenshots/disconnected-icon.png)
 
-## Low battery warning
+## Low battery warning OSD (v0.9.7.1)
 
-![Low battery warning](../assets/screenshots/low-battery-notification.png)
+### Tinted Glass
 
+![Low battery warning – Tinted Glass](../assets/screenshots/low-battery-notification.png)
+
+### Minimal Dark
+
+![Low battery warning – Minimal Dark](../assets/screenshots/low-battery-minimal-dark.png)
+
+### Minimal Light
+
+![Low battery warning – Minimal Light](../assets/screenshots/low-battery-minimal-light.png)
+
+These v0.9.7.1 screenshots are actual captures, not mockups. The 33% warning was demonstrated with a custom threshold; the default threshold is 15%.

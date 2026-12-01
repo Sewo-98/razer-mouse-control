@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.7.1 — Low-battery reconnect fix
+
+- Re-arm the low-battery warning after confirmed HID removal or repeated battery query failures, upon a valid reconnect sample. Preserve the existing episode latch across settings changes and isolated failures.
+- Developer reports successful retesting of the warning on reconnect.
+
+## 0.9.7.0 — Review & stability update
+
+- Replace Windows toast notifications with a built-in low-battery OSD; remove the exact legacy AUMID key at initialization without registering a new sender.
+- Change default DPI query interval to 200 ms and enable adaptive DPI polling; remove the forced 250-to-75 ms migration. Use a 100 ms temporary fast interval when the configured interval is longer.
+- Retain the selected HID handle in the worker, prefilter supported VID/PID paths before opening, and keep attribute/report validation.
+- Register HID device notifications on a worker-owned message-only window; keep periodic disconnected retries as fallback (3 s by default).
+- Register OSD and notification classes with the mod's own module handle and reject registration failures instead of reusing stale classes.
+- Calculate OSD dimensions and vertical offset using the target monitor's effective DPI.
+- Keep amd64-only metadata; native ARM64 decoding has not been verified or implemented. Preserve existing settings keys and hardware controls.
+- Developer-reported regression tests passed except for the low-battery reconnect issue corrected in 0.9.7.1. Battery-life impact remains unmeasured.
+
 ## 0.9.6.5 — Security & stability release candidate
 
 - Accept only internally registered taskbar dispatch requests, matching token, thread and window; no message-supplied pointers.

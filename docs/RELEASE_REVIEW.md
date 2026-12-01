@@ -1,4 +1,4 @@
-# Release review — private draft, v0.9.6.5
+# Release review — historical v0.9.6.5 and current v0.9.7.1
 
 ## Changes and verification
 
@@ -27,7 +27,7 @@ Sewo-98 selected GPL-3.0-or-later on 2026-11-29. LICENSE contains the full GPL v
 - uncoil contributing documentation explicitly declares GPL-3.0-or-later and documents its upstream protocol references.
 - This follow-up improves attribution but does not establish a complete historical code lineage, nor confirm permission for unidentified third-party material. The provenance gate remains open. No Windows runtime or hardware tests were performed in this review.
 
-## Release gates
+## Historical v0.9.6.5 release gates (recorded before publication)
 
 - [x] Actual DPI editor screenshot added in v0.9.6.4 final package.
 - [x] Targeted source hardening and mock tests for the specified paths.
@@ -41,3 +41,27 @@ Sewo-98 selected GPL-3.0-or-later on 2026-11-29. LICENSE contains the full GPL v
 - [ ] Verify historical upstream revisions, all copied/adapted portions and required original notices before public distribution.
 - [ ] Review image crops for personal data before public release.
 - [ ] Create public release only after release gates are satisfied.
+
+## v0.9.7.1 review follow-up (2026-12-01)
+
+PR: https://github.com/ramensoftware/windhawk-mods/pull/8172
+
+| AI reviewer finding | Source inspection of v0.9.7.1 |
+| --- | --- |
+| Persistent notification identity | Addressed: `ShowLowBatteryOSD`, `CleanupLegacyNotificationIdentity`; no toast registration, only deletion of exact old key at initialization. |
+| Polling and enumeration | Partially addressed: 200 ms default, adaptive enabled, no 250 ms migration, 100 ms fast interval, worker-owned handle, VID/PID prefilter and device notifications. Periodic disconnected retries remain enabled even with the receiver absent; this differs from the requested event-only approach. |
+| Window classes | Addressed in source: own module via GetModuleHandleExW, registration failure is rejected, cleanup attempts logged. Runtime lifetime guarantees are not established. |
+| ARM64 | Not addressed: metadata remains amd64 and the private FrameHeight decoder remains x64-specific. No independently verified ARM64 implementation or device testing. |
+| Monitor scaling | Addressed in source: GetDpiForMonitor with MDT_EFFECTIVE_DPI and target-monitor fallback; both DPI and battery OSD use it. |
+
+Additional fix: warning latch is re-armed after confirmed removal or repeated failed battery reads and the next valid reconnect sample. A single failed read is insufficient. The battery warning is scheduled for six seconds, uses the shared OSD surface, and may be dismissed/replaced by other UI activity.
+
+### Verification and limitations
+
+- Developer reports all requested v0.9.7.0 regression checks completed, with one issue (warning did not reappear after reconnect). Developer subsequently reports this behavior works correctly in v0.9.7.1.
+- Three new real warning screenshots supplied at 33% with a test threshold, covering Tinted Glass, Minimal Dark and Minimal Light. Original PNG bytes are preserved; the comparison image only adds labels and layout.
+- The supplied v0.9.7.1 source was inspected; only the embedded README was modified for this publication package. No Windows compile or device testing was performed by the documentation assistant. Retest the exact packaged source before publishing.
+- The reviewer requested event-only discovery for absent receivers. The remaining retry scans enumerate HID paths (but only open matching VID/PID), and the reason for retaining them and their residual cost must be disclosed. A future improvement can distinguish receiver absent from receiver present but unresponsive.
+- ARM64, stalled HID-driver behavior, actual battery-life impact and all Windows builds are unverified. Historical licensing/provenance checks remain incomplete; this is not legal clearance. Existing third-party notices are preserved; no new upstream code attribution was identified from the uploaded source, but this is not a full source lineage audit.
+- The original desktop wallpaper license has not been established; the author previously chose to keep actual captures. Review public image rights and privacy before release.
+- The official Windhawk AI and human reviews are not complete. Do not claim catalog approval until it occurs.

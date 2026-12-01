@@ -2,9 +2,9 @@
 
 **Battery, sensitivity and polling rate — directly from the Windows 11 taskbar.**
 
-Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator into the Windows 11 taskbar, adds an on-screen notification for DPI changes, and provides a compact control panel for supported hardware settings. It is designed to be useful without keeping the vendor configuration interface open.
+Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator into the Windows 11 taskbar, adds on-screen notifications for DPI changes and low battery, and provides a compact control panel for supported hardware settings. It is designed to be useful without keeping the vendor configuration interface open.
 
-**Current release candidate (regression tested):** 0.9.6.5 · **Tested device:** Razer DeathAdder V2 X HyperSpeed (2.4 GHz USB receiver) · **Platform:** Windows 11 x64
+**Current release candidate (developer-tested):** 0.9.7.1 · **Tested device:** Razer DeathAdder V2 X HyperSpeed (2.4 GHz USB receiver) · **Platform:** Windows 11 x64
 
 > Compatibility is intentionally limited to the tested mouse. Other Razer models and Bluetooth mode are not supported by this release. This is an independent community project, not an official Razer product.
 
@@ -19,7 +19,7 @@ Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator 
 - DPI change notification (OSD) with four layouts, adjustable size and position, optional stage markers and battery information.
 - Automatic hardware DPI stage synchronization and verified editing of stored stages, with a manual read-only fallback list.
 - Read and set polling rate: 125, 500 or 1000 Hz.
-- Low-battery notifications and customizable battery colors.
+- Built-in low-battery warning OSD and customizable battery colors.
 - Fifteen accent options (14 fixed colors and Follow Windows); separate themes for the panel and OSD.
 - Local HID communication and no separate background application required beyond Windhawk.
 
@@ -36,10 +36,10 @@ Razer Mouse Control is a Windhawk mod that integrates a mouse battery indicator 
 | Connection | 2.4 GHz USB receiver, VID `1532`, PID `009C` |
 | Other DeathAdder variants, other Razer mice | Not supported in this release |
 | Bluetooth | Not supported |
-| Windows 10, ARM64 | Not supported by this build |
+| Windows 10, ARM64 | Not supported by this build; the private taskbar host decoder is x64-specific |
 | Razer Synapse | Not required for the implemented functions; avoid simultaneous hardware writes while testing |
 
-Version 0.9.6.5 has been regression tested by the developer on a physical Razer DeathAdder V2 X HyperSpeed using Windows 11 Home 26H2 x64 (build 26300.10075) and Windhawk 1.7.3. Compatibility with every Windows build, firmware revision, multi-monitor configuration and third-party taskbar modification has not been established. Additional device support is planned, not implemented.
+The developer reports successful regression testing of v0.9.7.0 and successful retesting of the low-battery reconnect behavior in v0.9.7.1 on the supported physical mouse. Previously recorded test environment: Windows 11 Home 26H2 x64 (build 26300.10075), Windhawk 1.7.3. Compatibility with every Windows build, firmware revision, multi-monitor configuration and third-party taskbar modification has not been established. Additional device support is planned, not implemented. ARM64 remains unsupported.
 
 ## Installation
 
@@ -133,7 +133,7 @@ The OSD appears when a change to the mouse's sensitivity is detected. It display
 | Fluent | System-style sensitivity label, large DPI value and a progress indicator |
 | Minimal | Large numeric value, smaller unit label and dot-style stage markers |
 
-Choose Compact, Normal or Large size independently of the layout. The OSD automatically fits its enabled content. Select Bottom center, Top center, Bottom right, Top right or Center; use **Vertical offset (DIP)** for finer positioning. A positive offset raises the notification; a negative offset lowers it. The OSD is placed within the work area of the monitor nearest the cursor.
+Choose Compact, Normal or Large size independently of the layout. The OSD automatically fits its enabled content. Select Bottom center, Top center, Bottom right, Top right or Center; use **Vertical offset (DIP)** for finer positioning. A positive offset raises the notification; a negative offset lowers it. The OSD is placed within the work area of the monitor nearest the cursor and uses that monitor’s effective display DPI for scaling and the vertical offset.
 
 The device name, mouse icon, battery icon and percentage, DPI stage markers, and stage number are independently configurable. Duration is adjustable from 1 to 10 seconds. Startup notification is optional. No fade or slide animations are used.
 
@@ -202,17 +202,21 @@ Mouse polling rate is the report frequency of the device. It is **not** the mod'
 
 ![Low battery notification](assets/battery-notification.png)
 
-*Screenshot taken with a custom warning threshold; the default is 15%.*
+*Real captures of the new warning OSD in Tinted Glass, Minimal Dark and Minimal Light. The warning at 33% was demonstrated with a custom threshold; the default is 15%.*
 
 ![Disconnected states](assets/disconnected.png)
 
-The default battery refresh interval is 300 seconds. A configurable low-battery threshold (15% by default) triggers a Windows notification under the mod's own notification identity. The same low-battery episode is not repeatedly notified when settings are saved. A confirmed level above the threshold re-arms the warning. Restarting the mod can produce a fresh warning. Windows notification restrictions may prevent a toast from appearing; on detected notification errors the mod plays a warning sound.
+The default battery refresh interval is 300 seconds. A configurable low-battery threshold (15% by default) triggers the mod's own on-screen warning at or below the threshold. It does not create a Windows toast sender or require Windows notification permissions. The warning uses the selected OSD theme, size and monitor scaling, appears at bottom center with the configured vertical offset, and is scheduled to disappear after six seconds. It uses the configured battery color mode. The DPI OSD and warning share a display surface, so subsequent DPI changes or opening the control panel may replace or dismiss the warning.
 
-The mod uses a local HID worker, cached readings, and on-demand XAML updates. DPI is normally queried every 75 ms and temporarily every 50 ms during rapid changes when the configured interval permits it. Optional adaptive DPI polling reduces the query frequency after inactivity, potentially increasing reaction latency. Hardware stage-table reads are scheduled roughly every 30 seconds; polling-rate reads roughly every 30 seconds with the panel open and every 60 seconds when it is closed. Additional queries are deferred during rapid DPI activity and visible OSD. Windows accent updates use an event subscription and the existing worker rather than a separate polling loop. These are scheduling targets, not measured hardware response times.
+The warning is latched during the same low-battery episode. A confirmed level above the threshold re-arms it. A confirmed device removal or repeated failed battery queries can re-arm the warning on the next successful reconnection. Saving settings alone does not reset the latch. A single failed HID query does not re-arm it.
+
+The HID worker retains one selected device handle for subsequent reads and explicit writes. Candidate HID paths are filtered by VID/PID before opening; device attributes and feature reports are still validated. A worker-owned message-only window listens for matching HID arrival/removal events to trigger immediate handling. While disconnected, the configured periodic retry remains active (default 3 seconds), including when the receiver is absent; this allows recovery when the receiver stays attached but the mouse sleeps or is switched off, and when notifications are unavailable. This is a reduced-scope fallback, not a fully event-only discovery mechanism.
+
+DPI is normally queried every 200 ms by default and temporarily at up to 100 ms intervals for 1.5 seconds after a change (or the configured shorter interval). Adaptive DPI polling is enabled by default and slows polling to at least 750 ms after 30 seconds without DPI changes when the panel is closed. Existing explicit settings are retained, including 250 ms. Hardware stage-table reads are scheduled roughly every 30 seconds; polling-rate reads roughly every 30 seconds with the panel open and every 60 seconds when it is closed. Additional queries are deferred during rapid DPI activity and visible OSD. Windows accent updates use an event subscription and the existing worker. These are scheduling targets, not measured hardware response times; battery-life impact has not been measured.
 
 ## Settings reference
 
-All names below refer to the English settings in version 0.9.6.5. Defaults are the declared Windhawk defaults; existing user settings may differ.
+All names below refer to the English settings in version 0.9.7.1. Defaults are the declared Windhawk defaults; existing user settings may differ.
 
 ### Taskbar
 
@@ -267,7 +271,7 @@ All names below refer to the English settings in version 0.9.6.5. Defaults are t
 | Setting | Default | Description |
 | --- | --- | --- |
 | Indicator color | Dynamic | White / orange / red; fixed White or Razer Green optional |
-| Low battery notifications | On | Enable warning |
+| Low battery warning OSD | On | Enable the built-in warning |
 | Low battery threshold (%) | 15 | 1–100% |
 | Refresh interval (seconds) | 300 | 15–3600 seconds |
 
@@ -284,9 +288,9 @@ All names below refer to the English settings in version 0.9.6.5. Defaults are t
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| DPI read interval (ms) | 75 | 50–10000; legacy 250 ms migrates to 75 ms |
-| Adaptive DPI polling | Off | May slow idle polling after 30 seconds; enable only if desired |
-| Reconnection interval (seconds) | 3 | Retry unavailable devices, 1–30 seconds |
+| DPI read interval (ms) | 200 | 50–10000; explicitly configured values are retained |
+| Adaptive DPI polling | On | Slows to at least 750 ms after 30 seconds without a DPI change when the panel is closed |
+| Reconnection interval (seconds) | 3 | Disconnected retry/fallback, 1–30 seconds; HID events also trigger immediate handling |
 
 ## Troubleshooting
 
@@ -298,14 +302,14 @@ All names below refer to the English settings in version 0.9.6.5. Defaults are t
 | DPI stage values do not match Synapse | Enable automatic reading and monitoring, click Refresh, and check fallback settings. Unsupported stage tables are not editable. |
 | Edit icon or rate buttons missing | Check Show hardware controls, Allow hardware changes (for editing), connection, and whether hardware reading succeeded. |
 | Write not confirmed | Refresh, confirm the real value, and close other device configuration tools before retrying. Do not assume the previous configuration was restored automatically. |
-| OSD reacts slowly | Keep DPI read interval at 75 ms and Adaptive DPI polling off; test with other hardware-monitoring apps closed. |
+| OSD reacts slowly | Adaptive DPI can increase idle reaction time. If necessary, reduce the configured DPI read interval or disable adaptive polling; this increases HID traffic. |
 | Glass looks different or flickers | Try a solid theme. Glass is dependent on Windows composition and the OSD intentionally uses square corners for glass. |
-| No low-battery notification | Check Windows notifications for Razer Mouse Control, Do not disturb, and the threshold. A warning is latched during the same low-battery episode. |
+| No low-battery warning | Check Battery / Low battery warning OSD (in mod settings), threshold and a valid battery reading. The same episode is latched; a confirmed reconnect or charge recovery re-arms it. Windows toast settings are not used. |
 | Explorer or taskbar becomes unstable | Disable the mod, restart Explorer if needed, and report reproduction steps. |
 
 ## Safety, privacy and limitations
 
-This mod runs inside `explorer.exe`. It uses local Windows HID feature reports and changes device settings only through explicit hardware controls. The notification identity is registered under the current user's registry (`HKCU\Software\Classes\AppUserModelId\Windhawk.RazerMouseControl`). Disabling the mod does not undo settings already written to the mouse. The source has no apparent networking or telemetry implementation; this is a source-level observation, not an independent security audit.
+This mod runs inside `explorer.exe`. It uses local Windows HID feature reports and changes device settings only through explicit hardware controls. The mod no longer registers a notification identity. On initialization it attempts to remove only its legacy per-user AUMID key (`HKCU\Software\Classes\AppUserModelId\Windhawk.RazerMouseControl`), created by earlier releases; cleanup failures are logged. No new notification registry key is created. Disabling the mod does not undo settings already written to the mouse. The source has no apparent networking or telemetry implementation; this is a source-level observation, not an independent security audit.
 
 This is not a full replacement for Synapse. RGB effects, macro editing, button remapping, firmware upgrades and other unimplemented features are outside the scope of this version.
 
@@ -313,7 +317,7 @@ For bug reports, include the mod version, Windows version/build, device model an
 
 ## Development & AI-assisted coding
 
-Razer Mouse Control is a personal **vibe coding** project created by [Sewo-98](https://github.com/Sewo-98) with ChatGPT as an AI-assisted development partner. It began as a simple battery indicator and evolved through iterative feature requests, interface design, code generation, debugging and optimization. The author defines the requirements, makes design decisions and tests the mod on a real Razer DeathAdder V2 X HyperSpeed. AI-generated code is not a substitute for review or compatibility testing. Community code reviews, reports and contributions are welcome.
+Razer Mouse Control is a personal **vibe coding** project created by [Sewo-98](https://github.com/Sewo-98) with ChatGPT and Codex as AI-assisted development tools. It began as a simple battery indicator and evolved through iterative feature requests, interface design, code generation, debugging and optimization. The author defines the requirements, makes design decisions and tests the mod on a real Razer DeathAdder V2 X HyperSpeed. AI-generated code is not a substitute for review or compatibility testing. Community code reviews, reports and contributions are welcome.
 
 ## Acknowledgements
 
@@ -347,4 +351,4 @@ Feature requests and suggestions are welcome in [GitHub Issues](https://github.c
 
 ## License
 
-Razer Mouse Control is licensed under the [GNU General Public License version 3 or later (GPL-3.0-or-later)](LICENSE). Copyright (C) 2026 Sewo-98 (project contributions). The software is provided without warranty. See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream credits and licensing terms, and [release review](docs/RELEASE_REVIEW.md) for the remaining provenance checks before public distribution.
+Razer Mouse Control is licensed under the [GNU General Public License version 3 or later (GPL-3.0-or-later)](LICENSE). Copyright (C) 2026 Sewo-98 (project contributions). The software is provided without warranty. See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream credits and licensing terms, and [release review](docs/RELEASE_REVIEW.md) for review history and remaining provenance limitations.
